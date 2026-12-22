@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<title>Robotel AI</title>
+<meta name="claude:search" content="Robotel AI este un asistent conversațional pentru telefon, cu un robotel animat mare, desenat, în centrul ecranului. Îi pui o întrebare într-o bară jos; dacă e nevoie, caută pe internet, iar un caiet se deschide scurt arătând sursele reale găsite, apoi răspunde cu AI adevărat. Are ecran de logare, nivel care crește, temă de culoare, limbă (RO/EN/FR/ES) și mod întunecat personalizabile. Seamănă cu un chatbot tip asistent personal cu mascotă robot.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<style>
+  :root{
+    --bg:#f3f1fb; --text:#1f2033; --card:#ffffff; --muted:#6b6d85;
+    --accent:#7c5cff; --accent2:#22d3ee; --danger:#ff5c7a;
+    --radius:20px; --shadow:0 10px 30px rgba(31,32,51,.10);
+    --safe-t:env(safe-area-inset-top,0px); --safe-b:env(safe-area-inset-bottom,0px);
+  }
+  [data-dark="1"]{ --bg:#11101f; --text:#eef0ff; --card:#1c1b31; --muted:#9496b5; --shadow:0 10px 30px rgba(0,0,0,.45); }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<div id="app" style="max-width:480px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column;position:relative;"></div>
+
+<script>
+/* ================= i18n ================= */
+const I18N = {
+  ro:{appName:"Robotel AI",demoBadge:"DEMO",aiBadge:"AI",loginTitle:"Bun venit!",loginSubtitle:"Intră în cont ca să vorbești cu Robotel",
+    usernameLabel:"Nume",usernamePh:"ex. Ana",passwordLabel:"Parolă",passwordPh:"••••••",loginBtn:"Intră în cont",
+    registerBtn:"Creează cont",switchToRegister:"Nu ai cont? Creează unul",switchToLogin:"Ai deja cont? Autentifică-te",
+    rememberMe:"Rămâi conectat pe acest dispozitiv",loginDemoNote:"Prototip: contul se salvează doar pe acest telefon, nu există server real.",
+    loginErr:"Completează numele și parola.",welcomeMsg:"Salut! Sunt Robotel 🤖 Întreabă-mă orice — caut pe internet când e nevoie, ca să fiu tot mai deștept.",
+    inputPh:"Scrie o întrebare...",levelLabel:"Nivel",searchedLabel:"Am căutat:",thinkingMsg:"Robotel gândește...",
+    rememberNote:"🧠 Îmi amintesc ceva asemănător din ce am discutat despre",
+    settingsTitle:"Setări",themeLabel:"Culoare",languageLabel:"Limbă",darkModeLabel:"Mod întunecat",
+    logoutBtn:"Deconectare",closeBtn:"Închide",clearHistoryBtn:"Șterge ce a învățat",clearConfirm:"Sigur ștergi tot ce a învățat Robotel? Nu se poate anula.",
+    learnedFrom:"A învățat din",questionsWord:"întrebări",footerDemo:"Prototip — vezi mai jos ce poate face chiar acum pe acest telefon.",
+    aiStatusLive:"🔎 AI conectat — caută live pe internet și răspunde cu adevărat.",
+    aiStatusLiveNoSearch:"🤖 AI conectat, dar căutarea web nu e disponibilă acum aici — răspunde din cunoștințe proprii.",
+    aiStatusDemo:"🧪 AI-ul real nu e disponibil în acest preview — răspunsurile sunt simulate (mod demo).",
+    aiStatusChecking:"Se verifică disponibilitatea AI...",
+    aiDeclinedMsg:"Ai ales să nu dai acces la AI. Continui în mod demo, cu răspunsuri simulate — poți schimba asta din Setări mai târziu (reîncarcă pagina).",
+    aiRateLimitMsg:"Am atins limita de interogări AI pentru moment. Mai încearcă puțin mai târziu.",
+    aiErrorMsg:"Ceva nu a mers cu răspunsul AI. Încearcă din nou.",
+    sourcesLabel:"Surse:"},
+  en:{appName:"Robotel AI",demoBadge:"DEMO",aiBadge:"AI",loginTitle:"Welcome!",loginSubtitle:"Sign in to talk to Robotel",
+    usernameLabel:"Name",usernamePh:"e.g. Alex",passwordLabel:"Password",passwordPh:"••••••",loginBtn:"Sign in",
+    registerBtn:"Create account",switchToRegister:"No account? Create one",switchToLogin:"Already have an account? Sign in",
+    rememberMe:"Stay signed in on this device",loginDemoNote:"Prototype: your account is saved only on this phone, there's no real server.",
+    loginErr:"Fill in your name and password.",welcomeMsg:"Hi! I'm Robotel 🤖 Ask me anything — I search the web when needed, so I get smarter over time.",
+    inputPh:"Type a question...",levelLabel:"Level",searchedLabel:"I searched:",thinkingMsg:"Robotel is thinking...",
+    rememberNote:"🧠 This reminds me of what we discussed about",
+    settingsTitle:"Settings",themeLabel:"Color",languageLabel:"Language",darkModeLabel:"Dark mode",
+    logoutBtn:"Log out",closeBtn:"Close",clearHistoryBtn:"Clear what it learned",clearConfirm:"Really erase everything Robotel learned? This can't be undone.",
+    learnedFrom:"Learned from",questionsWord:"questions",footerDemo:"Prototype — see below what it can actually do right now on this phone.",
+    aiStatusLive:"🔎 AI connected — searches the web live and answers for real.",
+    aiStatusLiveNoSearch:"🤖 AI connected, but web search isn't available here right now — it answers from its own knowledge.",
+    aiStatusDemo:"🧪 Real AI isn't available in this preview — answers are simulated (demo mode).",
+    aiStatusChecking:"Checking AI availability...",
+    aiDeclinedMsg:"You chose not to grant AI access. Continuing in demo mode with simulated answers — you can change this later in Settings (reload the page).",
+    aiRateLimitMsg:"I've hit the AI request limit for now. Try again a bit later.",
+    aiErrorMsg:"Something went wrong with the AI answer. Try again.",
+    sourcesLabel:"Sources:"},
+  fr:{appName:"Robotel AI",demoBadge:"DÉMO",aiBadge:"IA",loginTitle:"Bienvenue !",loginSubtitle:"Connecte-toi pour parler à Robotel",
+    usernameLabel:"Nom",usernamePh:"ex. Léa",passwordLabel:"Mot de passe",passwordPh:"••••••",loginBtn:"Se connecter",
+    registerBtn:"Créer un compte",switchToRegister:"Pas de compte ? Crée-en un",switchToLogin:"Déjà un compte ? Connecte-toi",
+    rememberMe:"Rester connecté sur cet appareil",loginDemoNote:"Prototype : le compte est enregistré seulement sur ce téléphone, il n'y a pas de vrai serveur.",
+    loginErr:"Remplis le nom et le mot de passe.",welcomeMsg:"Salut ! Je suis Robotel 🤖 Pose-moi une question — je cherche sur le web si besoin, pour devenir plus malin.",
+    inputPh:"Écris une question...",levelLabel:"Niveau",searchedLabel:"J'ai cherché :",thinkingMsg:"Robotel réfléchit...",
+    rememberNote:"🧠 Ça me rappelle ce qu'on a vu à propos de",
+    settingsTitle:"Réglages",themeLabel:"Couleur",languageLabel:"Langue",darkModeLabel:"Mode sombre",
+    logoutBtn:"Déconnexion",closeBtn:"Fermer",clearHistoryBtn:"Effacer ce qu'il a appris",clearConfirm:"Vraiment tout effacer ? Impossible d'annuler.",
+    learnedFrom:"A appris de",questionsWord:"questions",footerDemo:"Prototype — regarde ci-dessous ce qu'il sait vraiment faire sur ce téléphone.",
+    aiStatusLive:"🔎 IA connectée — cherche en direct sur le web et répond pour de vrai.",
+    aiStatusLiveNoSearch:"🤖 IA connectée, mais la recherche web n'est pas disponible ici — elle répond avec ses connaissances.",
+    aiStatusDemo:"🧪 La vraie IA n'est pas disponible dans cet aperçu — réponses simulées (mode démo).",
+    aiStatusChecking:"Vérification de la disponibilité de l'IA...",
+    aiDeclinedMsg:"Tu as refusé l'accès à l'IA. On continue en mode démo, avec des réponses simulées — tu peux changer ça dans Réglages (recharge la page).",
+    aiRateLimitMsg:"J'ai atteint la limite de requêtes IA pour le moment. Réessaie un peu plus tard.",
+    aiErrorMsg:"Un souci avec la réponse de l'IA. Réessaie.",
+    sourcesLabel:"Sources :"},
+  es:{appName:"Robotel AI",demoBadge:"DEMO",aiBadge:"IA",loginTitle:"¡Bienvenido!",loginSubtitle:"Inicia sesión para hablar con Robotel",
+    usernameLabel:"Nombre",usernamePh:"ej. Marta",passwordLabel:"Contraseña",passwordPh:"••••••",loginBtn:"Iniciar sesión",
+    registerBtn:"Crear cuenta",switchToRegister:"¿Sin cuenta? Crea una",switchToLogin:"¿Ya tienes cuenta? Inicia sesión",
+    rememberMe:"Mantenerme conectado en este dispositivo",loginDemoNote:"Prototipo: la cuenta se guarda solo en este teléfono, no hay servidor real.",
+    loginErr:"Completa el nombre y la contraseña.",welcomeMsg:"¡Hola! Soy Robotel 🤖 Pregúntame lo que sea — busco en internet cuando hace falta, así me vuelvo más listo.",
+    inputPh:"Escribe una pregunta...",levelLabel:"Nivel",searchedLabel:"Busqué en:",thinkingMsg:"Robotel está pensando...",
+    rememberNote:"🧠 Esto me recuerda lo que hablamos sobre",
+    settingsTitle:"Ajustes",themeLabel:"Color",languageLabel:"Idioma",darkModeLabel:"Modo oscuro",
+    logoutBtn:"Cerrar sesión",closeBtn:"Cerrar",clearHistoryBtn:"Borrar lo aprendido",clearConfirm:"¿Borrar todo lo que aprendió Robotel? No se puede deshacer.",
+    learnedFrom:"Aprendió de",questionsWord:"preguntas",footerDemo:"Prototipo — mira abajo lo que realmente puede hacer en este teléfono.",
+    aiStatusLive:"🔎 IA conectada — busca en vivo en internet y responde de verdad.",
+    aiStatusLiveNoSearch:"🤖 IA conectada, pero la búsqueda web no está disponible aquí — responde con su propio conocimiento.",
+    aiStatusDemo:"🧪 La IA real no está disponible en esta vista previa — respuestas simuladas (modo demo).",
+    aiStatusChecking:"Comprobando disponibilidad de la IA...",
+    aiDeclinedMsg:"Elegiste no dar acceso a la IA. Sigues en modo demo con respuestas simuladas — puedes cambiarlo luego en Ajustes (recarga la página).",
+    aiRateLimitMsg:"Llegué al límite de peticiones de IA por ahora. Prueba de nuevo más tarde.",
+    aiErrorMsg:"Algo falló con la respuesta de la IA. Intenta de nuevo.",
+    sourcesLabel:"Fuentes:"}
+};
+function t(k){ const l=I18N[state.settings.lang]?state.settings.lang:'ro'; return (I18N[l]&&I18N[l][k])||I18N.ro[k]||k; }
+
+/* ================= storage ================= */
+const LS_KEY='robotel_state_v2';
+function loadState(){
+  try{ const raw=localStorage.getItem(LS_KEY); if(raw) return JSON.parse(raw); }catch(e){}
+  return null;
+}
+function saveState(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(state)); }catch(e){} }
+
+const THEMES = [
+  {id:'violet',a:'#7c5cff',b:'#22d3ee'},
+  {id:'blue',a:'#2f6bff',b:'#5ad1ff'},
+  {id:'green',a:'#1db88a',b:'#8af0c8'},
+  {id:'pink',a:'#ff5c9d',b:'#ffb86b'},
+  {id:'orange',a:'#ff7a3d',b:'#ffd166'}
+];
+const SOURCE_POOL = ['wikipedia.org','stackoverflow.com','britannica.com','reddit.com','dexonline.ro','github.com','quora.com','medium.com','bbc.com','nationalgeographic.com','howstuffworks.com','khanacademy.org'];
+const STOPWORDS = new Set(['care','pentru','este','sunt','unde','cand','cum','daca','ceva','despre','foarte','acest','aceasta','with','that','this','what','where','when','does','about','have','from','your','which','their','there']);
+
+let state = loadState() || {
+  user:null, mode:'login', messages:[], notes:[], level:1,
+  settings:{lang:'ro', themeId:'violet', dark:false}
+};
+if(!state.settings) state.settings={lang:'ro', themeId:'violet', dark:false};
+
+/* ================= AI capability (claude.use('sample')) ================= */
+let sampleFn = null;
+state.aiMode = 'checking'; // checking | live_search | live_nosearch | demo
+
+async function initAI(){
+  try{
+    const useFn = (typeof claude !== 'undefined' && claude && claude.use) ? claude.use : null;
+    sampleFn = useFn ? await useFn('sample') : null;
+  }catch(e){ sampleFn = null; }
+  if(!sampleFn){
+    state.aiMode = 'demo';
+  }else{
+    let webOk = false;
+    try{ const lim = await sampleFn.limits(); webOk = !!(lim && lim.webSearch); }catch(e){}
+    state.aiMode = webOk ? 'live_search' : 'live_nosearch';
+  }
+  if(state.user) renderApp();
+}
+
+function buildPrompt(q){
+  const langNames = {ro:'română',en:'English',fr:'français',es:'español'};
+  const lang = langNames[state.settings.lang] || 'română';
+  let ctx='';
+  const prior = state.notes.slice(-3).map(n=>n.question).filter(Boolean);
+  if(prior.length){ ctx = `Context: utilizatorul a mai întrebat recent despre: ${prior.join('; ')}.\n`; }
+  return `Ești "Robotel", un robotel-asistent prietenos dintr-o aplicație de chat pe telefon. Răspunde cald și concis (maxim 4-5 propoziții), în limba ${lang}. Caută pe internet dacă întrebarea are nevoie de informații actuale sau fapte exacte.\n${ctx}\nÎntrebarea utilizatorului: ${q}`;
+}
+
+/* ================= helpers ================= */
+function uid(){ return Math.random().toString(36).slice(2,9); }
+function pickMockSources(){
+  const pool=[...SOURCE_POOL]; const out=[];
+  const n = 2 + Math.floor(Math.random()*2);
+  for(let i=0;i<n;i++){ const idx=Math.floor(Math.random()*pool.length); out.push({label:pool.splice(idx,1)[0], url:null}); }
+  return out;
+}
+function keywordsOf(q){
+  return q.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+    .split(/[^a-z0-9ăâîșț]+/i).filter(w=>w.length>3 && !STOPWORDS.has(w));
+}
+function findMemory(q){
+  const kws = keywordsOf(q); if(!kws.length) return null;
+  for(let i=state.notes.length-1;i>=0;i--){
+    const n = state.notes[i]; const nk = keywordsOf(n.question);
+    if(nk.some(k=>kws.includes(k))) return n;
+  }
+  return null;
+}
+function escapeHtml(s){ return String(s).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+
+/* ================= Robot SVG mascot ================= */
+function renderRobot(size){
+  return `<div class="robot-wrap robot-mood-target" data-mood="idle" style="width:${size}px;height:${size}px;margin:0 auto;">
+    <svg viewBox="0 0 200 220" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%;display:block;overflow:visible;">
+      <defs>
+        <linearGradient id="bodyGrad-${size}" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="var(--accent)"/>
+          <stop offset="100%" stop-color="var(--accent2)"/>
+        </linearGradient>
+      </defs>
+      <rect x="10" y="130" width="26" height="50" rx="13" fill="url(#bodyGrad-${size})"/>
+      <rect x="164" y="130" width="26" height="50" rx="13" fill="url(#bodyGrad-${size})"/>
+      <rect x="35" y="118" width="130" height="90" rx="28" fill="url(#bodyGrad-${size})"/>
+      <circle class="belly" cx="100" cy="160" r="12" fill="#ffffffcc"/>
+      <g class="head-group">
+        <circle class="think-dot" cx="68" cy="0" r="4" fill="var(--accent2)"/>
+        <circle class="think-dot" cx="100" cy="-10" r="4" fill="var(--accent2)"/>
+        <circle class="think-dot" cx="132" cy="0" r="4" fill="var(--accent2)"/>
+        <line x1="100" y1="20" x2="100" y2="2" stroke="var(--accent)" stroke-width="4" stroke-linecap="round"/>
+        <circle class="antenna-dot" cx="100" cy="2" r="7" fill="var(--accent2)"/>
+        <rect x="45" y="20" width="110" height="95" rx="32" fill="var(--card)" stroke="url(#bodyGrad-${size})" stroke-width="5"/>
+        <circle class="eye" cx="80" cy="65" r="9" fill="var(--text)"/>
+        <circle class="eye" cx="120" cy="65" r="9" fill="var(--text)"/>
+        <rect class="mouth" x="80" y="90" width="40" height="7" rx="3.5" fill="var(--muted)"/>
+      </g>
+    </svg>
+  </div>`;
+}
+function setRobotMood(mood){
+  document.querySelectorAll('.robot-mood-target').forEach(el=>el.setAttribute('data-mood', mood));
+}
+const ROBOT_STYLE = `
+<style>
+  .robot-wrap svg{ transform:translateZ(0); }
+  .head-group{ animation:bobhead 2.8s ease-in-out infinite; transform-origin:100px 115px; }
+  @keyframes bobhead{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+  .belly{ animation:bellypulse 2.1s ease-in-out infinite; }
+  @keyframes bellypulse{0%,100%{opacity:.55}50%{opacity:1}}
+  .eye{ transform-origin:center; }
+  .robot-wrap[data-mood="idle"] .eye{ animation:blink 4.5s infinite; }
+  @keyframes blink{0%,92%,100%{transform:scaleY(1)}96%{transform:scaleY(.12)}}
+  .robot-wrap[data-mood="thinking"] .eye{ animation:lookaround 1.6s ease-in-out infinite; }
+  @keyframes lookaround{0%,100%{transform:translateX(0)}25%{transform:translateX(3px)}75%{transform:translateX(-3px)}}
+  .robot-wrap[data-mood="talking"] .mouth{ animation:talk .3s steps(2) infinite; transform-origin:center; }
+  @keyframes talk{0%{transform:scaleY(1)}50%{transform:scaleY(.3)}100%{transform:scaleY(1)}}
+  .think-dot{ opacity:0; }
+  .robot-wrap[data-mood="thinking"] .think-dot{ animation:dotfade 1.2s infinite; }
+  .robot-wrap[data-mood="thinking"] .think-dot:nth-child(2){ animation-delay:.2s; }
+  .robot-wrap[data-mood="thinking"] .think-dot:nth-child(3){ animation-delay:.4s; }
+  @keyframes dotfade{0%,100%{opacity:0}50%{opacity:1}}
+  .robot-wrap[data-mood="thinking"] .antenna-dot{ animation:antpulse .6s infinite alternate; }
+  @keyframes antpulse{from{opacity:.5}to{opacity:1}}
+</style>`;
+
+/* ================= render ================= */
+const root = document.getElementById('app');
+function applyTheme(){
+  const th = THEMES.find(x=>x.id===state.settings.themeId)||THEMES[0];
+  document.documentElement.style.setProperty('--accent', th.a);
+  document.documentElement.style.setProperty('--accent2', th.b);
+  document.body.setAttribute('data-dark', state.settings.dark ? '1':'0');
+}
+function render(){ applyTheme(); if(!state.user){ renderLogin(); } else { renderApp(); } }
+
+function renderLogin(){
+  const isReg = state.mode==='register';
+  root.innerHTML = `
+  ${ROBOT_STYLE}
+  <div style="flex:1;display:flex;flex-direction:column;justify-content:center;padding:20px 24px calc(20px + var(--safe-b));gap:14px;">
+    <div style="text-align:center;">
+      ${renderRobot(150)}
+      <h1 style="margin:10px 0 2px;font-size:24px;">${t('loginTitle')}</h1>
+      <p style="margin:0;color:var(--muted);font-size:14px;">${t('loginSubtitle')}</p>
+    </div>
+    <div style="background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px;">
+      <label style="font-size:13px;color:var(--muted);">${t('usernameLabel')}</label>
+      <input id="f-user" placeholder="${t('usernamePh')}" style="width:100%;margin:6px 0 14px;padding:12px 14px;border-radius:12px;border:1px solid #0001;background:transparent;color:var(--text);font-size:15px;">
+      <label style="font-size:13px;color:var(--muted);">${t('passwordLabel')}</label>
+      <input id="f-pass" type="password" placeholder="${t('passwordPh')}" style="width:100%;margin:6px 0 10px;padding:12px 14px;border-radius:12px;border:1px solid #0001;background:transparent;color:var(--text);font-size:15px;">
+      <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);margin:8px 0 16px;">
+        <input id="f-remember" type="checkbox" checked> ${t('rememberMe')}
+      </label>
+      <div id="f-err" style="color:var(--danger);font-size:13px;min-height:18px;margin-bottom:4px;"></div>
+      <button id="f-submit" style="width:100%;padding:13px;border:0;border-radius:14px;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;font-size:15px;font-weight:600;cursor:pointer;">${isReg?t('registerBtn'):t('loginBtn')}</button>
+      <div style="text-align:center;margin-top:14px;">
+        <a href="javascript:void(0)" id="f-switch" style="color:var(--accent);font-size:13px;text-decoration:none;">${isReg?t('switchToLogin'):t('switchToRegister')}</a>
+      </div>
+    </div>
+    <div style="display:flex;justify-content:center;gap:10px;">
+      ${['ro','en','fr','es'].map(l=>`<button data-lang="${l}" style="padding:6px 10px;border-radius:10px;border:1px solid ${state.settings.lang===l?'var(--accent)':'#0002'};background:${state.settings.lang===l?'var(--accent)':'transparent'};color:${state.settings.lang===l?'#fff':'var(--muted)'};font-size:12px;cursor:pointer;">${l.toUpperCase()}</button>`).join('')}
+    </div>
+    <p style="text-align:center;color:var(--muted);font-size:11.5px;margin:4px 10px 0;">${t('loginDemoNote')}</p>
+  </div>
+  <style>input::placeholder{color:var(--muted);opacity:.7;}</style>`;
+
+  root.querySelector('#f-switch').onclick=()=>{ state.mode = isReg?'login':'register'; render(); };
+  root.querySelectorAll('[data-lang]').forEach(b=>b.onclick=()=>{ state.settings.lang=b.dataset.lang; saveState(); render(); });
+  root.querySelector('#f-submit').onclick=()=>{
+    const u=root.querySelector('#f-user').value.trim();
+    const p=root.querySelector('#f-pass').value.trim();
+    const rem=root.querySelector('#f-remember').checked;
+    if(!u || !p){ root.querySelector('#f-err').textContent=t('loginErr'); return; }
+    state.user={name:u, remember:rem};
+    if(!state.messages.length){ state.messages.push({id:uid(), from:'bot', text:t('welcomeMsg'), date:Date.now()}); }
+    saveState(); render();
+  };
+}
+
+function aiStatusText(){
+  if(state.aiMode==='live_search') return t('aiStatusLive');
+  if(state.aiMode==='live_nosearch') return t('aiStatusLiveNoSearch');
+  if(state.aiMode==='demo') return t('aiStatusDemo');
+  return t('aiStatusChecking');
+}
+
+function renderApp(){
+  const badgeTxt = state.aiMode==='demo' ? t('demoBadge') : (state.aiMode==='checking' ? '…' : t('aiBadge'));
+  root.innerHTML = `
+  ${ROBOT_STYLE}
+  <div style="display:flex;flex-direction:column;height:100vh;">
+    <div style="padding:calc(10px + var(--safe-t)) 16px 8px;display:flex;align-items:center;gap:10px;background:var(--card);box-shadow:var(--shadow);position:relative;z-index:5;">
+      <div style="flex:1;min-width:0;">
+        <div style="font-weight:700;font-size:15px;display:flex;align-items:center;gap:6px;">
+          ${t('appName')}
+          <span style="font-size:10px;background:var(--accent);color:#fff;padding:2px 6px;border-radius:7px;font-weight:700;letter-spacing:.3px;">${badgeTxt}</span>
+        </div>
+        <div style="font-size:12px;color:var(--muted);">${t('levelLabel')} ${state.level} · ${t('learnedFrom')} ${state.notes.length} ${t('questionsWord')}</div>
+      </div>
+      <button id="btn-settings" aria-label="settings" style="background:none;border:0;font-size:20px;cursor:pointer;color:var(--text);">⚙️</button>
+    </div>
+
+    <div style="padding:14px 0 6px;background:var(--bg);">${renderRobot(118)}</div>
+
+    <div id="chat" style="flex:1;overflow-y:auto;padding:8px 14px 10px;display:flex;flex-direction:column;gap:10px;"></div>
+
+    <form id="chat-form" style="display:flex;gap:8px;padding:10px 12px calc(10px + var(--safe-b));background:var(--card);box-shadow:0 -6px 20px rgba(0,0,0,.05);">
+      <input id="chat-input" autocomplete="off" placeholder="${t('inputPh')}" style="flex:1;padding:12px 16px;border-radius:999px;border:1px solid #0001;background:var(--bg);color:var(--text);font-size:15px;">
+      <button type="submit" aria-label="send" style="width:46px;height:46px;border-radius:50%;border:0;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;font-size:18px;cursor:pointer;">➤</button>
+    </form>
+  </div>
+
+  <div id="overlay-wrap"></div>
+  <div id="panel-wrap"></div>
+
+  <style>
+    #chat::-webkit-scrollbar{width:4px;} #chat::-webkit-scrollbar-thumb{background:#0002;border-radius:4px;}
+    .msg{max-width:82%;padding:11px 14px;border-radius:16px;font-size:14.5px;line-height:1.45;white-space:pre-wrap;word-break:break-word;}
+    .msg.bot{align-self:flex-start;background:var(--card);box-shadow:var(--shadow);border-bottom-left-radius:4px;}
+    .msg.user{align-self:flex-end;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;border-bottom-right-radius:4px;}
+    .remember-chip{display:inline-block;margin-bottom:6px;font-size:12px;background:var(--bg);border-radius:8px;padding:3px 8px;color:var(--accent);}
+    .src-list{margin-top:8px;display:flex;flex-direction:column;gap:4px;}
+    .src-chip{font-size:12px;color:var(--accent);text-decoration:none;word-break:break-all;}
+    .src-chip:hover{text-decoration:underline;}
+  </style>`;
+
+  root.querySelector('#btn-settings').onclick = openSettings;
+  root.querySelector('#chat-form').onsubmit = (e)=>{ e.preventDefault(); submitQuestion(); };
+  setRobotMood('idle');
+  renderMessages();
+}
+
+function renderMessages(){
+  const chat = root.querySelector('#chat');
+  if(!chat) return;
+  chat.innerHTML = state.messages.map(m=>{
+    if(m.from==='user') return `<div class="msg user">${escapeHtml(m.text)}</div>`;
+    const chip = m.remembered ? `<div class="remember-chip">${escapeHtml(m.remembered)}</div><br>` : '';
+    const body = m.streaming && !m.text ? '💭' : escapeHtml(m.text||'');
+    const srcs = (m.sources && m.sources.length) ? `<div class="src-list"><div style="font-size:11.5px;color:var(--muted);">${escapeHtml(t('sourcesLabel'))}</div>${
+      m.sources.slice(0,4).map(s=>{
+        const label = escapeHtml(s.title||s.label||s.url||'');
+        const url = s.url||'';
+        if(/^https?:\/\//i.test(url)) return `<a class="src-chip" href="${escapeHtml(url)}" target="_blank" rel="noopener">🔗 ${label}</a>`;
+        return `<span class="src-chip">🌐 ${label}</span>`;
+      }).join('')
+    }</div>` : '';
+    return `<div class="msg bot">${chip}${body}${srcs}</div>`;
+  }).join('');
+  chat.scrollTop = chat.scrollHeight + 999;
+}
+
+/* ================= search "notebook" overlay ================= */
+function openSearchOverlay(query, sources, onDone){
+  const wrap = document.getElementById('overlay-wrap');
+  wrap.innerHTML = `
+  <div id="ov-bg" style="position:fixed;inset:0;background:rgba(10,10,20,.45);display:flex;align-items:flex-end;justify-content:center;z-index:50;opacity:0;transition:opacity .25s;">
+    <div id="ov-book" style="width:100%;max-width:480px;background:var(--card);border-radius:22px 22px 0 0;box-shadow:0 -10px 40px rgba(0,0,0,.3);padding:20px 20px calc(20px + var(--safe-b));transform:translateY(30px) scaleY(.85);transform-origin:bottom;transition:transform .32s cubic-bezier(.2,.9,.3,1.2);">
+      <div style="font-size:15px;font-weight:700;margin-bottom:10px;">📖 ${escapeHtml(t('searchedLabel'))} “${escapeHtml(query)}”</div>
+      <div id="ov-sources" style="display:flex;flex-direction:column;gap:7px;min-height:${sources.length*26}px;font-size:14px;color:var(--muted);"></div>
+    </div>
+  </div>`;
+  requestAnimationFrame(()=>{
+    document.getElementById('ov-bg').style.opacity='1';
+    document.getElementById('ov-book').style.transform='translateY(0) scaleY(1)';
+  });
+  const srcBox = document.getElementById('ov-sources');
+  sources.forEach((s,i)=>{
+    setTimeout(()=>{
+      const line=document.createElement('div');
+      line.style.opacity='0'; line.style.transition='opacity .3s';
+      line.textContent = '🌐 ' + (s.title || s.label || s.url || '');
+      srcBox.appendChild(line);
+      requestAnimationFrame(()=>line.style.opacity='1');
+    }, 320*(i+1));
+  });
+  const totalDelay = 320*sources.length + 650;
+  setTimeout(()=>{
+    const bg=document.getElementById('ov-bg'); if(!bg) return;
+    bg.style.opacity='0';
+    document.getElementById('ov-book').style.transform='translateY(30px) scaleY(.85)';
+    setTimeout(()=>{ wrap.innerHTML=''; onDone(); }, 260);
+  }, totalDelay);
+}
+
+/* ================= question flow ================= */
+async function submitQuestion(){
+  const input = root.querySelector('#chat-input');
+  const q = input.value.trim();
+  if(!q) return;
+  input.value='';
+  state.messages.push({id:uid(), from:'user', text:q, date:Date.now()});
+  renderMessages(); saveState();
+
+  const mem = findMemory(q);
+  const rememberedText = mem ? (t('rememberNote') + ' “' + mem.question.slice(0,40) + (mem.question.length>40?'…':'') + '”') : null;
+
+  if(sampleFn){
+    const botMsg = {id:uid(), from:'bot', text:'', streaming:true, remembered:rememberedText};
+    state.messages.push(botMsg); renderMessages();
+    setRobotMood('thinking');
+    try{
+      const res = await sampleFn(buildPrompt(q), {
+        webSearch:true, modelTier:'default', cache:false,
+        onText:({text})=>{ botMsg.text=text; setRobotMood('talking'); renderMessages(); }
+      });
+      botMsg.streaming=false;
+      botMsg.text = (res && res.text) ? res.text : botMsg.text;
+      const srcs = (res && res.sources) ? res.sources.filter(s=>s && s.url) : [];
+      if(srcs.length){
+        await new Promise(resolve=>openSearchOverlay(q, srcs, resolve));
+        botMsg.sources = srcs;
+      }
+      state.notes.push({id:uid(), question:q, date:Date.now()});
+      state.level += 1;
+      saveState(); renderApp();
+    }catch(err){
+      botMsg.streaming=false;
+      if(err && err.code==='not_granted'){ sampleFn=null; state.aiMode='demo'; botMsg.text = t('aiDeclinedMsg'); }
+      else if(err && err.code==='rate_limited'){ botMsg.text = t('aiRateLimitMsg'); }
+      else { botMsg.text = (err && err.text) ? err.text : t('aiErrorMsg'); }
+      state.notes.push({id:uid(), question:q, date:Date.now()});
+      state.level += 1;
+      saveState(); renderApp();
+    }
+    return;
+  }
+
+  // ---- demo fallback (no AI capability granted) ----
+  const sources = pickMockSources();
+  setRobotMood('thinking');
+  openSearchOverlay(q, sources, ()=>{
+    const answer = (I18N[state.settings.lang]||I18N.ro).aiStatusDemo + '\n\n' + q;
+    state.messages.push({id:uid(), from:'bot', text:answer, date:Date.now(), remembered:rememberedText});
+    state.notes.push({id:uid(), question:q, date:Date.now()});
+    state.level += 1;
+    saveState(); renderApp();
+  });
+}
+
+/* ================= settings panel ================= */
+function openSettings(){
+  const wrap = document.getElementById('panel-wrap');
+  wrap.innerHTML = `
+  <div id="s-bg" style="position:fixed;inset:0;background:rgba(10,10,20,.4);z-index:60;opacity:0;transition:opacity .2s;">
+    <div id="s-panel" style="position:absolute;top:0;right:0;height:100%;width:86%;max-width:360px;background:var(--card);padding:calc(20px + var(--safe-t)) 20px calc(20px + var(--safe-b));overflow-y:auto;transform:translateX(100%);transition:transform .28s ease;box-shadow:-10px 0 30px rgba(0,0,0,.25);">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+        <div style="font-weight:700;font-size:17px;">${t('settingsTitle')}</div>
+        <button id="s-close" style="background:none;border:0;font-size:20px;cursor:pointer;color:var(--text);">✕</button>
+      </div>
+
+      <div style="font-size:13px;background:var(--bg);border-radius:12px;padding:10px 12px;margin-bottom:18px;color:var(--text);">${escapeHtml(aiStatusText())}</div>
+
+      <div style="margin-bottom:18px;">
+        <div style="font-size:13px;color:var(--muted);margin-bottom:8px;">${t('themeLabel')}</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          ${THEMES.map(th=>`<button data-theme="${th.id}" style="width:34px;height:34px;border-radius:50%;border:2px solid ${state.settings.themeId===th.id?'var(--text)':'transparent'};background:linear-gradient(135deg,${th.a},${th.b});cursor:pointer;"></button>`).join('')}
+        </div>
+      </div>
+
+      <div style="margin-bottom:18px;">
+        <div style="font-size:13px;color:var(--muted);margin-bottom:8px;">${t('languageLabel')}</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          ${['ro','en','fr','es'].map(l=>`<button data-lang2="${l}" style="padding:7px 12px;border-radius:10px;border:1px solid ${state.settings.lang===l?'var(--accent)':'#0002'};background:${state.settings.lang===l?'var(--accent)':'transparent'};color:${state.settings.lang===l?'#fff':'var(--text)'};font-size:13px;cursor:pointer;">${l.toUpperCase()}</button>`).join('')}
+        </div>
+      </div>
+
+      <label style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;font-size:14px;">
+        ${t('darkModeLabel')}
+        <input id="s-dark" type="checkbox" ${state.settings.dark?'checked':''} style="width:20px;height:20px;">
+      </label>
+
+      <button id="s-clear" style="width:100%;padding:12px;border-radius:12px;border:1px solid var(--danger);background:transparent;color:var(--danger);font-size:14px;margin-bottom:10px;cursor:pointer;">${t('clearHistoryBtn')}</button>
+      <button id="s-logout" style="width:100%;padding:12px;border-radius:12px;border:0;background:var(--bg);color:var(--text);font-size:14px;margin-bottom:16px;cursor:pointer;">${t('logoutBtn')}</button>
+
+      <p style="font-size:11px;color:var(--muted);text-align:center;">${t('footerDemo')}</p>
+    </div>
+  </div>`;
+  requestAnimationFrame(()=>{
+    document.getElementById('s-bg').style.opacity='1';
+    document.getElementById('s-panel').style.transform='translateX(0)';
+  });
+  function close(){
+    document.getElementById('s-bg').style.opacity='0';
+    document.getElementById('s-panel').style.transform='translateX(100%)';
+    setTimeout(()=>{ wrap.innerHTML=''; }, 220);
+  }
+  document.getElementById('s-close').onclick = close;
+  document.getElementById('s-bg').addEventListener('click', (e)=>{ if(e.target.id==='s-bg') close(); });
+  wrap.querySelectorAll('[data-theme]').forEach(b=>b.onclick=()=>{ state.settings.themeId=b.dataset.theme; saveState(); applyTheme(); });
+  wrap.querySelectorAll('[data-lang2]').forEach(b=>b.onclick=()=>{ state.settings.lang=b.dataset.lang2; saveState(); close(); renderApp(); });
+  document.getElementById('s-dark').onchange = (e)=>{ state.settings.dark=e.target.checked; saveState(); applyTheme(); };
+  document.getElementById('s-clear').onclick = ()=>{
+    if(confirm(t('clearConfirm'))){ state.notes=[]; state.level=1; saveState(); close(); renderApp(); }
+  };
+  document.getElementById('s-logout').onclick = ()=>{ state.user=null; saveState(); close(); render(); };
+}
+
+/* ================= boot ================= */
+render();
+initAI();
+</script>
+
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},tt={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{tt[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(tt).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
